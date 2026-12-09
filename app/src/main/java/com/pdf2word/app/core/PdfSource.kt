@@ -13,16 +13,25 @@ import java.io.Closeable
  */
 class PdfSource(pfd: ParcelFileDescriptor) : Closeable {
 
+    companion object {
+        /** 单页位图像素上限：A4@500DPI 约 2420 万，A3@500 会被压到约 2500 万。 */
+        private const val MAX_PIXELS = 25_000_000.0
+    }
+
     private val renderer = PdfRenderer(pfd)
 
     val pageCount: Int get() = renderer.pageCount
 
-    /** 按指定 DPI 渲染整页，白底。 */
+    /** 按指定 DPI 渲染整页，白底；超过像素上限时等比降采样，防止大纸张炸内存。 */
     @Synchronized
     fun render(index: Int, dpi: Int): Bitmap {
         val page = renderer.openPage(index)
         try {
-            val scale = dpi / 72f
+            var scale = dpi / 72f
+            val px = (page.width * scale).toDouble() * (page.height * scale).toDouble()
+            if (px > MAX_PIXELS) {
+                scale *= Math.sqrt(MAX_PIXELS / px).toFloat()
+            }
             val w = Math.max(1, Math.round(page.width * scale))
             val h = Math.max(1, Math.round(page.height * scale))
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)

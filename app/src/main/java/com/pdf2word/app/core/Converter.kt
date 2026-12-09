@@ -6,7 +6,7 @@ import java.io.File
 
 /**
  * 转换任务：逐页渲染 -> 裁边 -> 压缩 -> 落临时文件 -> 组装 DOCX。
- * 全程单线程，逐页释放位图，峰值内存约一张 A4/300DPI。
+ * 全程单线程，逐页释放位图。
  */
 class Converter(
     private val ctx: Context,
@@ -19,7 +19,19 @@ class Converter(
 
     data class Job(val pageIndex: Int, val rotation: Int)
 
-    data class Options(val dpi: Int, val marginMm: Int, val maxKb: Int)
+    /**
+     * dpi：清晰度；paperWmm/paperHmm：纸张短边/长边（纵向时的宽高）；
+     * landscape：横向；marginTb/marginLr：上下 / 左右页边距（mm）；maxKb：单页图片上限。
+     */
+    data class Options(
+        val dpi: Int,
+        val paperWmm: Float,
+        val paperHmm: Float,
+        val landscape: Boolean,
+        val marginTb: Int,
+        val marginLr: Int,
+        val maxKb: Int
+    )
 
     interface Callback {
         fun onProgress(done: Int, total: Int, stage: String)
@@ -37,9 +49,16 @@ class Converter(
             if (workDir.exists()) workDir.deleteRecursively()
             workDir.mkdirs()
 
-            // 宽度留 1mm、高度留 2mm 余量，避免取整后被 Word 挤到下一页
-            val contentWmm = 210f - 2f * options.marginMm - 1f
-            val contentHmm = 294f - 2f * options.marginMm
+            val pageWmm = if (options.landscape) options.paperHmm else options.paperWmm
+            val pageHmm = if (options.landscape) options.paperWmm else options.paperHmm
+
+            // 四周各留 0.5~1mm 余量，避免取整后被 Word 挤到下一页
+            val contentWmm = pageWmm - 2f * options.marginLr - 1f
+            val contentHmm = pageHmm - 2f * options.marginTb - 2f
+            if (contentWmm < 30f || contentHmm < 30f) {
+                throw IllegalArgumentException("版面可用区域不足 30mm，请减小页边距")
+            }
+
             val boxW = Math.max(64, (contentWmm / 25.4f * options.dpi).toInt())
             val boxH = Math.max(64, (contentHmm / 25.4f * options.dpi).toInt())
             val targetBytes = options.maxKb * 1024
@@ -54,7 +73,7 @@ class Converter(
                 }
                 callback.onProgress(i, jobs.size, "第 ${job.pageIndex + 1} 页 · 渲染")
 
-                var bmp = source.render(job.pageIndex, options.dpi)
+                var bmp = renderSafely(job.pageIndex)
 
                 if (((job.rotation % 360) + 360) % 360 != 0) {
                     val rotated = PagePipeline.rotate(bmp, job.rotation)
@@ -101,11 +120,17 @@ class Converter(
 
             callback.onProgress(jobs.size, jobs.size, "正在写入 Word 文档")
 
-            val marginTwips = Math.round(options.marginMm / 25.4f * 1440f)
+            val twipsPerMm = 1440f / 25.4f
             val builder = DocxBuilder(
+                pageWTwips = Math.round(pageWmm * twipsPerMm),
+                pageHTwips = Math.round(pageHmm * twipsPerMm),
+                marginTop = Math.round(options.marginTb * twipsPerMm),
+                marginBottom = Math.round(options.marginTb * twipsPerMm),
+                marginLeft = Math.round(options.marginLr * twipsPerMm),
+                marginRight = Math.round(options.marginLr * twipsPerMm),
                 maxWEmu = Math.round(contentWmm * 36000f).toLong(),
                 maxHEmu = Math.round(contentHmm * 36000f).toLong(),
-                marginTwips = marginTwips
+                landscape = options.landscape
             )
 
             val stream = ctx.contentResolver.openOutputStream(outUri, "wt")
@@ -124,6 +149,16 @@ class Converter(
                 workDir.deleteRecursively()
             } catch (ignored: Throwable) {
             }
+        }
+    }
+
+    /** 500DPI 的整页位图可能非常大；内存吃紧时降一档重试，避免直接崩掉。 */
+    private fun renderSafely(index: Int): android.graphics.Bitmap {
+        return try {
+            source.render(index, options.dpi)
+        } catch (e: OutOfMemoryError) {
+            System.gc()
+            source.render(index, Math.max(150, (options.dpi * 0.6f).toInt()))
         }
     }
 }

@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">PDF转Word</string>
     <string name="home_title">PDF 转 Word</string>
-    <string name="home_sub">离线转换 · 一页一张高清图 · 原样排进 A4</string>
+    <string name="home_sub">离线转换 · 一页一张高清图 · 纸张与页边距可调</string>
     <string name="pick_pdf">选择 PDF 文件</string>
     <string name="convert_all">开始转换（全部 %1$d 页）</string>
     <string name="file_info">%1$s · %2$d 页 · 点此更换</string>
@@ -11,19 +11,29 @@
 
     <string name="settings_title">输出设置</string>
     <string name="label_dpi">清晰度</string>
-    <string name="label_margin">页边距</string>
+    <string name="label_paper">纸张</string>
+    <string name="label_orientation">方向</string>
+    <string name="label_margin_tb">上下边距</string>
+    <string name="label_margin_lr">左右边距</string>
     <string name="label_size">单页上限</string>
+    <string name="unit_mm">mm</string>
+    <string name="opt_portrait">纵向</string>
+    <string name="opt_landscape">横向</string>
 
     <string name="progress_title">正在转换</string>
     <string name="cancel">取消</string>
     <string name="cancelled">已取消</string>
 
     <string name="done_title">转换完成</string>
+    <string name="done_stats">%1$d 页 · %2$s · %3$s %4$s · %5$d DPI</string>
+    <string name="saved_to">已保存到：%1$s</string>
     <string name="open_file">打开文档</string>
     <string name="share_file">分享</string>
     <string name="again">再转一份</string>
 
     <string name="err_open">无法打开这个 PDF</string>
+    <string name="err_not_pdf">只能选择 PDF 文件</string>
+    <string name="err_margin">页边距太大，可用版面不足</string>
     <string name="err_no_app">没有可打开该文档的应用</string>
     <string name="err_space">存储空间不足</string>
     <string name="err_generic">转换失败</string>

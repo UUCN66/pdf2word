@@ -2,6 +2,7 @@ package com.pdf2word.app
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
@@ -14,12 +15,14 @@ import android.widget.TextView
 import android.widget.Toast
 import com.pdf2word.app.core.Converter
 import com.pdf2word.app.core.PdfSource
-import com.pdf2word.app.ui.ChipRow
+import com.pdf2word.app.core.SameDirOutput
+import com.pdf2word.app.ui.DropdownField
+import com.pdf2word.app.ui.NumberField
 import com.pdf2word.app.ui.SettingsRow
 
 /**
  * 单流程：选 PDF -> 直接转换全部页面 -> 完成。
- * 不提供页数 / 页码选择，导入即全量导出。
+ * 输出默认落在源 PDF 同一目录；系统不允许时退回保存对话框。
  */
 class MainActivity : Activity() {
 
@@ -27,12 +30,13 @@ class MainActivity : Activity() {
         private const val REQ_PICK = 1001
         private const val REQ_SAVE = 1002
         private const val MIME_PDF = "application/pdf"
-        private const val MIME_DOCX =
-            "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        private const val MIME_DOCX = SameDirOutput.MIME_DOCX
 
-        private val DPI_STEPS = intArrayOf(200, 300, 400)
-        private val MARGIN_STEPS = intArrayOf(0, 10, 22)
-        private val SIZE_STEPS = intArrayOf(150, 300, 500)
+        private val DPI_OPTIONS = intArrayOf(200, 300, 500)
+        private val SIZE_OPTIONS = intArrayOf(150, 300, 500)
+        private val PAPER_NAMES = arrayOf("A4", "A3")
+        private val PAPER_W = floatArrayOf(210f, 297f)
+        private val PAPER_H = floatArrayOf(297f, 420f)
     }
 
     private lateinit var screenHome: View
@@ -42,6 +46,8 @@ class MainActivity : Activity() {
     private lateinit var btnMain: Button
     private lateinit var tvFileInfo: TextView
     private lateinit var panelSettings: LinearLayout
+    private lateinit var marginTb: NumberField
+    private lateinit var marginLr: NumberField
 
     private lateinit var pb: ProgressBar
     private lateinit var tvProgressNum: TextView
@@ -50,15 +56,18 @@ class MainActivity : Activity() {
     private lateinit var btnCancel: Button
 
     private var source: PdfSource? = null
+    private var sourceUri: Uri? = null
     private var pageCount = 0
     private var fileName = ""
 
     private var resultUri: Uri? = null
+    private var pendingUri: Uri? = null
     private var converter: Converter? = null
 
-    private var dpiValue = 300
-    private var marginValue = 22
-    private var sizeValue = 300
+    private var dpiIndex = 1
+    private var paperIndex = 0
+    private var landscape = false
+    private var sizeIndex = 1
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -93,25 +102,40 @@ class MainActivity : Activity() {
         title.text = getString(R.string.settings_title)
         title.textSize = 13f
         title.setTextColor(getColor(R.color.ink))
-        title.setTypeface(null, android.graphics.Typeface.BOLD)
+        title.setTypeface(null, Typeface.BOLD)
         title.setPadding(0, dp(12), 0, dp(4))
         panelSettings.addView(title)
 
-        val dpiRow = ChipRow(this, listOf("200", "300", "400"), 1) { dpiValue = DPI_STEPS[it] }
-        panelSettings.addView(SettingsRow.build(this, getString(R.string.label_dpi), dpiRow))
+        val dpi = DropdownField(this, listOf("200 DPI", "300 DPI", "500 DPI"), dpiIndex) {
+            dpiIndex = it
+        }
+        panelSettings.addView(SettingsRow.build(this, getString(R.string.label_dpi), dpi))
 
-        val marginRow =
-            ChipRow(this, listOf("无", "10mm", "22mm"), 2) { marginValue = MARGIN_STEPS[it] }
-        panelSettings.addView(SettingsRow.build(this, getString(R.string.label_margin), marginRow))
+        val paper = DropdownField(this, PAPER_NAMES.toList(), paperIndex) { paperIndex = it }
+        panelSettings.addView(SettingsRow.build(this, getString(R.string.label_paper), paper))
 
-        val sizeRow =
-            ChipRow(this, listOf("150KB", "300KB", "500KB"), 1) { sizeValue = SIZE_STEPS[it] }
-        panelSettings.addView(SettingsRow.build(this, getString(R.string.label_size), sizeRow))
+        val orient = DropdownField(
+            this,
+            listOf(getString(R.string.opt_portrait), getString(R.string.opt_landscape)),
+            0
+        ) { landscape = it == 1 }
+        panelSettings.addView(SettingsRow.build(this, getString(R.string.label_orientation), orient))
+
+        marginTb = NumberField(this, 22, getString(R.string.unit_mm))
+        panelSettings.addView(SettingsRow.build(this, getString(R.string.label_margin_tb), marginTb))
+
+        marginLr = NumberField(this, 22, getString(R.string.unit_mm))
+        panelSettings.addView(SettingsRow.build(this, getString(R.string.label_margin_lr), marginLr))
+
+        val size = DropdownField(this, listOf("150 KB", "300 KB", "500 KB"), sizeIndex) {
+            sizeIndex = it
+        }
+        panelSettings.addView(SettingsRow.build(this, getString(R.string.label_size), size))
     }
 
     private fun wire() {
         btnMain.setOnClickListener {
-            if (source == null) pickPdf() else askSaveLocation()
+            if (source == null) pickPdf() else beginConvert()
         }
         tvFileInfo.setOnClickListener { pickPdf() }
         btnCancel.setOnClickListener { cancelWork() }
@@ -126,12 +150,25 @@ class MainActivity : Activity() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT)
         intent.addCategory(Intent.CATEGORY_OPENABLE)
         intent.type = MIME_PDF
+        intent.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf(MIME_PDF))
         intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
             startActivityForResult(intent, REQ_PICK)
         } catch (t: Throwable) {
             toast(getString(R.string.err_open))
         }
+    }
+
+    /** 有些文件管理器不理会 MIME 过滤，这里再兜一次，非 PDF 直接拒绝。 */
+    private fun isPdf(uri: Uri): Boolean {
+        val name = queryDisplayName(uri)
+        if (name != null && name.lowercase().endsWith(".pdf")) return true
+        val mime = try {
+            contentResolver.getType(uri)
+        } catch (t: Throwable) {
+            null
+        }
+        return mime == MIME_PDF
     }
 
     private fun loadPdf(uri: Uri) {
@@ -155,8 +192,9 @@ class MainActivity : Activity() {
                 return
             }
             source = s
+            sourceUri = uri
             pageCount = s.pageCount
-            fileName = queryDisplayName(uri)
+            fileName = queryDisplayName(uri) ?: "文档.pdf"
             refreshFileUi()
             toast(getString(R.string.loaded_n, pageCount))
         } catch (t: Throwable) {
@@ -168,7 +206,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun queryDisplayName(uri: Uri): String {
+    private fun queryDisplayName(uri: Uri): String? {
         try {
             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { c ->
@@ -179,7 +217,14 @@ class MainActivity : Activity() {
                 }
         } catch (ignored: Throwable) {
         }
-        return "文档.pdf"
+        return null
+    }
+
+    private fun baseName(): String {
+        val n = fileName
+        var base = n
+        if (base.lowercase().endsWith(".pdf")) base = base.substring(0, base.length - 4)
+        return if (base.isBlank()) "文档" else base
     }
 
     private fun refreshFileUi() {
@@ -196,16 +241,38 @@ class MainActivity : Activity() {
 
     // ---------------------------------------------------------------- 转换
 
-    private fun askSaveLocation() {
-        val base = fileName
-            .removeSuffix(".pdf")
-            .removeSuffix(".PDF")
-            .ifBlank { "文档" }
+    private fun beginConvert() {
+        val srcUri = sourceUri ?: return
+        val tb = marginTb.value(22)
+        val lr = marginLr.value(22)
 
+        val pw = PAPER_W[paperIndex]
+        val ph = PAPER_H[paperIndex]
+        val contentW = (if (landscape) ph else pw) - 2f * lr - 1f
+        val contentH = (if (landscape) pw else ph) - 2f * tb - 2f
+        if (contentW < 30f || contentH < 30f) {
+            toast(getString(R.string.err_margin))
+            return
+        }
+
+        val target = SameDirOutput.resolve(this, srcUri, baseName())
+        if (target != null) {
+            pendingUri = target.uri
+            startConvert(target.uri, target.where)
+        } else {
+            askSaveLocation(srcUri)
+        }
+    }
+
+    /** 系统不允许写同目录时的退路：保存对话框直接开在源文件所在目录。 */
+    private fun askSaveLocation(srcUri: Uri) {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
         intent.addCategory(Intent.CATEGORY_OPENABLE)
         intent.type = MIME_DOCX
-        intent.putExtra(Intent.EXTRA_TITLE, "$base.docx")
+        intent.putExtra(Intent.EXTRA_TITLE, baseName() + ".docx")
+        SameDirOutput.parentUriOf(srcUri)?.let {
+            intent.putExtra("android.provider.extra.INITIAL_URI", it)
+        }
         try {
             startActivityForResult(intent, REQ_SAVE)
         } catch (t: Throwable) {
@@ -213,7 +280,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startConvert(outUri: Uri) {
+    private fun startConvert(outUri: Uri, where: String) {
         val src = source ?: return
         val total = src.pageCount
         if (total <= 0) {
@@ -225,7 +292,15 @@ class MainActivity : Activity() {
         val jobs = ArrayList<Converter.Job>(total)
         for (i in 0 until total) jobs.add(Converter.Job(i, 0))
 
-        val options = Converter.Options(dpiValue, marginValue, sizeValue)
+        val options = Converter.Options(
+            dpi = DPI_OPTIONS[dpiIndex],
+            paperWmm = PAPER_W[paperIndex],
+            paperHmm = PAPER_H[paperIndex],
+            landscape = landscape,
+            marginTb = marginTb.value(22),
+            marginLr = marginLr.value(22),
+            maxKb = SIZE_OPTIONS[sizeIndex]
+        )
         resultUri = outUri
 
         show(screenProgress)
@@ -245,19 +320,37 @@ class MainActivity : Activity() {
                 }
             }
 
-            override fun onSuccess(pageCount: Int, imageBytes: Long) {
+            override fun onSuccess(pages: Int, imageBytes: Long) {
                 runOnUiThread {
                     if (!alive()) return@runOnUiThread
+                    pendingUri?.let {
+                        SameDirOutput.publish(this@MainActivity, it)
+                        pendingUri = null
+                    }
                     show(screenDone)
                     val finalSize = uriSize(outUri).takeIf { it > 0 } ?: imageBytes
-                    tvDoneStats.text =
-                        "$pageCount 页 · ${fmt(finalSize)} · A4 纵向 ${dpiValue}DPI"
+                    val paper = PAPER_NAMES[paperIndex]
+                    val orient =
+                        getString(if (landscape) R.string.opt_landscape else R.string.opt_portrait)
+                    tvDoneStats.text = getString(
+                        R.string.done_stats,
+                        pages,
+                        fmt(finalSize),
+                        paper,
+                        orient,
+                        DPI_OPTIONS[dpiIndex]
+                    )
+                    if (where.isNotEmpty()) toast(getString(R.string.saved_to, where))
                 }
             }
 
             override fun onFailure(error: Throwable) {
                 runOnUiThread {
                     if (!alive()) return@runOnUiThread
+                    pendingUri?.let {
+                        SameDirOutput.discard(this@MainActivity, it)
+                        pendingUri = null
+                    }
                     toast(
                         getString(R.string.err_generic) + "：" +
                             (error.message ?: error.javaClass.simpleName)
@@ -269,6 +362,10 @@ class MainActivity : Activity() {
             override fun onCancelled() {
                 runOnUiThread {
                     if (!alive()) return@runOnUiThread
+                    pendingUri?.let {
+                        SameDirOutput.discard(this@MainActivity, it)
+                        pendingUri = null
+                    }
                     toast(getString(R.string.cancelled))
                     show(screenHome)
                 }
@@ -356,6 +453,7 @@ class MainActivity : Activity() {
         } catch (ignored: Throwable) {
         }
         source = null
+        sourceUri = null
     }
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
@@ -363,8 +461,14 @@ class MainActivity : Activity() {
         if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
         when (requestCode) {
-            REQ_PICK -> loadPdf(uri)
-            REQ_SAVE -> startConvert(uri)
+            REQ_PICK -> {
+                if (!isPdf(uri)) {
+                    toast(getString(R.string.err_not_pdf))
+                    return
+                }
+                loadPdf(uri)
+            }
+            REQ_SAVE -> startConvert(uri, "")
         }
     }
 

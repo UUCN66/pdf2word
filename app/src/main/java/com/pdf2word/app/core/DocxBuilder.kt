@@ -8,11 +8,18 @@ import java.util.zip.ZipOutputStream
 /**
  * 最小可用的 DOCX 写入器（零依赖，纯手写 OOXML）。
  * 每个页面 = 一个居中对齐的段落 + 一张内联图片，段落之间强制分页。
+ * 纸张尺寸、方向、四边页边距由调用方给定。
  */
 class DocxBuilder(
+    private val pageWTwips: Int,
+    private val pageHTwips: Int,
+    private val marginTop: Int,
+    private val marginBottom: Int,
+    private val marginLeft: Int,
+    private val marginRight: Int,
     private val maxWEmu: Long,
     private val maxHEmu: Long,
-    private val marginTwips: Int
+    private val landscape: Boolean = false
 ) {
 
     data class PageImage(val file: File, val pxW: Int, val pxH: Int)
@@ -114,8 +121,14 @@ class DocxBuilder(
         }
 
         sb.append("<w:sectPr>")
-        sb.append("""<w:pgSz w:w="11906" w:h="16838"/>""")
-        sb.append("""<w:pgMar w:top="$marginTwips" w:right="$marginTwips" w:bottom="$marginTwips" w:left="$marginTwips" w:header="0" w:footer="0" w:gutter="0"/>""")
+        sb.append("<w:pgSz w:w=\"$pageWTwips\" w:h=\"$pageHTwips\"")
+        if (landscape) sb.append(" w:orient=\"landscape\"")
+        sb.append("/>")
+        sb.append(
+            "<w:pgMar w:top=\"$marginTop\" w:right=\"$marginRight\"" +
+                " w:bottom=\"$marginBottom\" w:left=\"$marginLeft\"" +
+                " w:header=\"0\" w:footer=\"0\" w:gutter=\"0\"/>"
+        )
         sb.append("</w:sectPr>")
         sb.append("</w:body></w:document>")
         return sb.toString()

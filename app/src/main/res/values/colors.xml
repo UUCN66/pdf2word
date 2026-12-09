@@ -11,5 +11,5 @@
     <color name="ink3">#8B95A3</color>
     <color name="line">#E3E6EA</color>
     <color name="white">#FFFFFF</color>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <color name="ic_launcher_background">#00000000</color>
 </resources>
