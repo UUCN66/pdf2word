@@ -7,7 +7,7 @@
     <string name="convert_all">开始转换（全部 %1$d 页）</string>
     <string name="file_info">%1$s · %2$d 页 · 点此更换</string>
     <string name="loaded_n">已读取 %1$d 页，将全部导出</string>
-    <string name="home_hint">全程在本机完成，不联网、不上传。\n输出为 Word 文档，每页原样排版，不改动内容。\n默认导出全部页面，无需选择页数或页码。</string>
+    <string name="home_hint">全程在本机完成，不联网、不上传。\n输出为 Word 文档，每页原样排版，不改动内容。\n默认导出全部页面，无需选择页数或页码。\n点上方图标可查看版本与功能说明。</string>
 
     <string name="settings_title">输出设置</string>
     <string name="label_dpi">清晰度</string>
@@ -37,4 +37,13 @@
     <string name="err_no_app">没有可打开该文档的应用</string>
     <string name="err_space">存储空间不足</string>
     <string name="err_generic">转换失败</string>
+
+    <!-- 关于本软件（点首页图标弹出） -->
+    <string name="about_cd">关于本软件</string>
+    <string name="about_version">V%1$s · 2026 年 12 月</string>
+    <string name="about_intro">把 PDF 的每一页转成高清图，按所选纸张与页边距排进 Word 文档，版式与原文件一致。</string>
+    <string name="about_features_title">主要功能</string>
+    <string name="about_features">· 纯离线：不联网、不上传，转换全在本机完成\n· 高清还原：200 / 300 / 500 DPI 三档，默认 300\n· 版面可调：A4 / A3、纵向 / 横向，上下左右边距各自填写，默认 22mm\n· 全部页面：默认导出 PDF 所有页，不用挑页数或页码\n· 同目录输出：生成的 docx 与源 PDF 放在同一文件夹，文件同名\n· 只认 PDF：选择文件时其它类型不显示，选错也会被拦下</string>
+    <string name="about_note">说明：Word 里每页是一张图片，版面与 PDF 一致，但文字不可编辑、不可搜索。文件大小受"单页上限"控制，默认每页 300 KB。</string>
+    <string name="about_ok">知道了</string>
 </resources>

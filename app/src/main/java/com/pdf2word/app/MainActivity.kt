@@ -1,6 +1,7 @@
 package com.pdf2word.app
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
@@ -138,6 +139,8 @@ class MainActivity : Activity() {
             if (source == null) pickPdf() else beginConvert()
         }
         tvFileInfo.setOnClickListener { pickPdf() }
+        // 点首页图标 → 关于本软件
+        findViewById<View>(R.id.imgLogo).setOnClickListener { showAbout() }
         btnCancel.setOnClickListener { cancelWork() }
         findViewById<View>(R.id.btnOpen).setOnClickListener { openResult() }
         findViewById<View>(R.id.btnShare).setOnClickListener { shareResult() }
@@ -424,6 +427,31 @@ class MainActivity : Activity() {
         contentResolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L
     } catch (t: Throwable) {
         0L
+    }
+
+    // ---------------------------------------------------------------- 关于
+
+    /** 点首页图标弹出：软件功能说明 + 版本信息。 */
+    private fun showAbout() {
+        val view = layoutInflater.inflate(R.layout.dialog_about, null)
+        view.findViewById<TextView>(R.id.tvAboutVersion).text =
+            getString(R.string.about_version, versionName())
+        val dlg = AlertDialog.Builder(this)
+            .setView(view)
+            .setPositiveButton(R.string.about_ok, null)
+            .create()
+        // 按钮跟随品牌绿，避免落到主题的水泥灰
+        dlg.setOnShowListener {
+            dlg.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(getColor(R.color.brand))
+        }
+        dlg.show()
+    }
+
+    /** 读安装包的 versionName，避免文案与工程版本号脱节。 */
+    private fun versionName(): String = try {
+        packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0"
+    } catch (t: Throwable) {
+        "1.0"
     }
 
     // ---------------------------------------------------------------- 导航

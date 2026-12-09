@@ -22,10 +22,15 @@
             android:paddingTop="24dp"
             android:paddingBottom="32dp">
 
+            <!-- 点图标看关于：背景用无界涟漪，不改变外观 -->
             <ImageView
+                android:id="@+id/imgLogo"
                 android:layout_width="96dp"
                 android:layout_height="96dp"
-                android:contentDescription="@string/app_name"
+                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="@string/about_cd"
+                android:focusable="true"
                 android:src="@drawable/app_icon" />
 
             <TextView
