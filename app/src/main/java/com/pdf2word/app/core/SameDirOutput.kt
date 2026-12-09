@@ -42,9 +42,7 @@ object SameDirOutput {
     fun resolve(ctx: Context, src: Uri, baseName: String): Target? {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return null
         return try {
-            val id = DocumentsContract.getDocumentId(src)
-            if (!id.startsWith("primary:")) return null
-            val rel = id.substring("primary:".length).substringBeforeLast('/', "")
+            val rel = relativeDirOf(ctx, src) ?: return null
             if (rel.isEmpty()) return null
 
             val name = baseName + ".docx"
@@ -62,6 +60,26 @@ object SameDirOutput {
                 }
             val uri = ctx.contentResolver.insert(collection, values) ?: return null
             Target(uri, name, rel)
+        } catch (t: Throwable) {
+            null
+        }
+    }
+
+    /** 源文件所在目录（相对存储根，形如 Download/资料），取不到返回 null。 */
+    private fun relativeDirOf(ctx: Context, src: Uri): String? {
+        try {
+            val id = DocumentsContract.getDocumentId(src)
+            if (id.startsWith("primary:")) {
+                val rel = id.substring("primary:".length).substringBeforeLast('/', "")
+                return rel.trimEnd('/')
+            }
+        } catch (ignored: Throwable) {
+        }
+        // 兜底：部分提供方（如下载管理器、相册）能直接投影 relative_path
+        return try {
+            ctx.contentResolver
+                .query(src, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)
+                ?.use { c -> if (c.moveToFirst()) c.getString(0)?.trimEnd('/') else null }
         } catch (t: Throwable) {
             null
         }
