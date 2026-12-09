@@ -1,0 +1,1 @@
+-keep class com.pdf2word.app.** { *; }

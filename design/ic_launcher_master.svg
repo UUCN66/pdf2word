@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+<circle cx="512.0" cy="512.0" r="486.0" fill="#0B6A3A"/>
+<line x1="797.99" y1="333.99" x2="896.91" y2="235.06" stroke="#FFFFFF" stroke-width="67.9" stroke-linecap="butt"/>
+<line x1="333.99" y1="797.99" x2="235.06" y2="896.91" stroke="#FFFFFF" stroke-width="67.9" stroke-linecap="butt"/>
+<line x1="690.01" y1="226.01" x2="788.94" y2="127.09" stroke="#FFFFFF" stroke-width="67.9" stroke-linecap="butt"/>
+<line x1="226.01" y1="690.01" x2="127.09" y2="788.94" stroke="#FFFFFF" stroke-width="67.9" stroke-linecap="butt"/>
+<circle cx="512.0" cy="512.0" r="434" fill="none" stroke="#FFFFFF" stroke-width="12"/>
+<circle cx="512.0" cy="512.0" r="337" fill="none" stroke="#FFFFFF" stroke-width="13"/>
+<circle cx="512.0" cy="512.0" r="332" fill="#D86B21"/>
+<path d="M 359.5,302.5 L 546.5,302.5 A 133.0,133.0 0 0 1 546.5,568.5 L 440.5,568.5 L 440.5,718.5 L 359.5,718.5 Z" fill="#FFFFFF" stroke="#006333" stroke-width="24" paint-order="stroke" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M 440.5,370.00 L 534.00,370.00 A 62.5,62.5 0 0 1 534.00,495.00 L 440.5,495.00 Z" fill="#D86B21" stroke="#006333" stroke-width="26" paint-order="stroke" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

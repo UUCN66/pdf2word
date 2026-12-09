@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#0B6A3A</color>
+    <color name="brand_dark">#06492D</color>
+    <color name="brand_soft">#E7F2EC</color>
+    <color name="clay">#D86B21</color>
+    <color name="clay_soft">#FDF1E9</color>
+    <color name="canvas">#F5F7F8</color>
+    <color name="ink">#12161D</color>
+    <color name="ink2">#5B6673</color>
+    <color name="ink3">#8B95A3</color>
+    <color name="line">#E3E6EA</color>
+    <color name="white">#FFFFFF</color>
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>
