@@ -23,13 +23,19 @@ object SameDirOutput {
     data class Target(val uri: Uri, val name: String, val where: String)
 
     /** 源文件的父目录（SAF 文档 URI），用作保存对话框的初始位置。 */
-    fun parentUriOf(src: Uri): Uri? = try {
-        val id = DocumentsContract.getDocumentId(src)
-        val cut = id.lastIndexOf('/')
-        if (cut <= 0) null
-        else DocumentsContract.buildDocumentUri(src.authority ?: return null, id.substring(0, cut))
-    } catch (t: Throwable) {
-        null
+    fun parentUriOf(src: Uri): Uri? {
+        return try {
+            val id = DocumentsContract.getDocumentId(src)
+            val cut = id.lastIndexOf('/')
+            val authority = src.authority
+            if (cut <= 0 || authority == null) {
+                null
+            } else {
+                DocumentsContract.buildDocumentUri(authority, id.substring(0, cut))
+            }
+        } catch (t: Throwable) {
+            null
+        }
     }
 
     /** 同目录建文件；成功返回可写 URI，失败返回 null。 */

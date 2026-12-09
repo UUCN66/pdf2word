@@ -57,9 +57,11 @@ class DropdownField(
         background = ctx.getDrawable(R.drawable.bg_field)
         setPadding(ctx.dpInt(2), 0, ctx.dpInt(9), 0)
 
-        spinner.adapter = ArrayAdapter(ctx, R.layout.item_spinner, items)
-        spinner.setDropDownViewResource(R.layout.item_spinner_dropdown)
+        val adapter = ArrayAdapter(ctx, R.layout.item_spinner, items)
+        adapter.setDropDownViewResource(R.layout.item_spinner_dropdown)
+        spinner.adapter = adapter
         spinner.background = null
+        spinner.gravity = Gravity.CENTER_VERTICAL
         addView(spinner, LayoutParams(0, ctx.dpInt(36), 1f))
 
         val arrow = TextView(ctx)

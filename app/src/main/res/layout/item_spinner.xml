@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <TextView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
+    android:layout_height="wrap_content"
     android:ellipsize="end"
     android:gravity="center_vertical"
     android:paddingLeft="9dp"
     android:paddingRight="4dp"
+    android:paddingTop="7dp"
+    android:paddingBottom="7dp"
     android:singleLine="true"
     android:textColor="@color/ink"
     android:textSize="13sp" />
